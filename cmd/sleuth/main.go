@@ -19,12 +19,20 @@ import (
 	"github.com/rishi-sangare/sleuth/internal/zoekt"
 )
 
-const usage = `sleuth: a code research agent (week 1: corpus + search)
+const usage = `sleuth: a code research agent (week 2: corpus, search, code navigation)
 
 usage:
   sleuth corpus sync   [-config corpus/repos.yaml] [-dir data/repos]
   sleuth index         [-config corpus/repos.yaml] [-dir data/repos] [-index data/index]
   sleuth search [flags] QUERY
+  sleuth scip load [REPO ...]          load data/scip/<repo>/*.scip into Postgres
+  sleuth def  REPO PATH:LINE:COL        go to definition (1-based line and column)
+  sleuth def  -name NAME [-repo R] [-kind K]
+  sleuth refs REPO PATH:LINE:COL [-n 50] [-vendor] [-in REPO]
+  sleuth read REPO PATH[:START[-END]]
+  sleuth ls   REPO [DIR] [-glob '*.go'] [-vendor]
+
+Postgres: $SLEUTH_DB, default postgres://sleuth:sleuth@localhost:5433/sleuth
 
 search flags:
   -zoekt URL   zoekt-webserver address (default http://localhost:6070)
@@ -56,6 +64,20 @@ func main() {
 		err = cmdIndex(ctx, os.Args[2:])
 	case "search":
 		err = cmdSearch(ctx, os.Args[2:])
+	case "scip":
+		if len(os.Args) < 3 || os.Args[2] != "load" {
+			err = fmt.Errorf("usage: sleuth scip load [REPO ...]")
+			break
+		}
+		err = cmdScipLoad(ctx, os.Args[3:])
+	case "def":
+		err = cmdDef(ctx, os.Args[2:])
+	case "refs":
+		err = cmdRefs(ctx, os.Args[2:])
+	case "read":
+		err = cmdRead(os.Args[2:])
+	case "ls":
+		err = cmdLs(ctx, os.Args[2:])
 	case "-h", "--help", "help":
 		fmt.Print(usage)
 		return

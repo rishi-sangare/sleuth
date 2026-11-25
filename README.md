@@ -12,8 +12,8 @@ Architecture and the 8-week plan: https://claude.ai/artifact/HW7mensiC3Xb38B1WN1
 | Week | Part | State |
 |---|---|---|
 | 1 | Corpus pinned, Zoekt index, `sleuth search` | done |
-| 2 | SCIP code navigation in Postgres | next |
-| 3 | Agent loop | |
+| 2 | SCIP code navigation in Postgres, read/list tools | done |
+| 3 | Agent loop | next |
 | 4 | Eval set + baselines | |
 | 5 | Hybrid retrieval | |
 | 6 | Query model (fine-tune) | |
@@ -38,15 +38,39 @@ go build -o sleuth ./cmd/sleuth
 ./sleuth search 'repo:^cobra$ sym:ExecuteC'
 ```
 
-Run the tests with `go test ./...`. They use a fake Zoekt server and a tiny
-local git repo, so they need no network and no index.
+Code navigation (week 2) also needs Postgres, the SCIP indexers and Node:
+
+```bash
+docker run -d --name sleuth-pg -e POSTGRES_USER=sleuth -e POSTGRES_PASSWORD=sleuth \
+  -e POSTGRES_DB=sleuth -p 5433:5432 -v sleuth-pgdata:/var/lib/postgresql/data pgvector/pgvector:pg17
+go install github.com/scip-code/scip-go/cmd/scip-go@latest
+npm install -g @sourcegraph/scip-typescript
+```
+
+```bash
+./scripts/scip-index.sh                       # SCIP per Go module / TS repo -> data/scip/
+./sleuth scip load                            # into Postgres
+./sleuth def caddy cmd/main.go:72:36          # jumps into cobra
+./sleuth refs cobra command.go:1070:19        # every caller, across repos
+./sleuth def -name ExecuteC -repo cobra
+./sleuth read cobra command.go:1070-1073
+./sleuth ls etcd server/lease -glob '*.go'
+```
+
+Run the tests with `go test ./...`. They use a fake Zoekt server, tiny local
+git repos and a hand-built SCIP index loaded into a throwaway Postgres schema.
+Tests that need Postgres skip themselves if the container isn't running.
 
 ## Layout
 
 ```
-cmd/sleuth/          CLI: corpus sync, index, search
+cmd/sleuth/          CLI: corpus sync, index, search, scip load, def, refs, read, ls
 internal/corpus/     repos.yaml loading, cloning at pinned tags, lock file
 internal/zoekt/      client for the zoekt-webserver JSON API
+internal/store/      Postgres connection + schema.sql
+internal/scipload/   streams SCIP files into Postgres (COPY + set-based inserts)
+internal/nav/        go to definition, find references (cross-repo via version-free keys)
+internal/files/      read_file / list_files over the pinned checkouts
 corpus/repos.yaml    the 12 repos and their tags
 corpus/lock.json     tag -> exact commit, written by `corpus sync`
 notes/               weekly notes: what was built, what was learned
