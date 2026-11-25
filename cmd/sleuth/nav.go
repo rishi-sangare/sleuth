@@ -260,7 +260,7 @@ func reorder(args []string) []string {
 
 func isBoolFlag(f string) bool {
 	switch strings.TrimLeft(f, "-") {
-	case "vendor", "bm25":
+	case "vendor", "bm25", "json":
 		return true
 	}
 	return false

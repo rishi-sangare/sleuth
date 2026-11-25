@@ -19,7 +19,7 @@ import (
 	"github.com/rishi-sangare/sleuth/internal/zoekt"
 )
 
-const usage = `sleuth: a code research agent (week 2: corpus, search, code navigation)
+const usage = `sleuth: a code research agent (week 3: agent loop)
 
 usage:
   sleuth corpus sync   [-config corpus/repos.yaml] [-dir data/repos]
@@ -31,6 +31,8 @@ usage:
   sleuth refs REPO PATH:LINE:COL [-n 50] [-vendor] [-in REPO]
   sleuth read REPO PATH[:START[-END]]
   sleuth ls   REPO [DIR] [-glob '*.go'] [-vendor]
+  sleuth ask  [-model M] [-effort E] [-max-steps N] [-max-cost USD] "QUESTION"
+              (needs ANTHROPIC_API_KEY; every run is saved to Postgres)
 
 Postgres: $SLEUTH_DB, default postgres://sleuth:sleuth@localhost:5433/sleuth
 
@@ -74,6 +76,8 @@ func main() {
 		err = cmdDef(ctx, os.Args[2:])
 	case "refs":
 		err = cmdRefs(ctx, os.Args[2:])
+	case "ask":
+		err = cmdAsk(ctx, os.Args[2:])
 	case "read":
 		err = cmdRead(os.Args[2:])
 	case "ls":
