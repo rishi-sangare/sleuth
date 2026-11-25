@@ -22,6 +22,7 @@ import (
 	"github.com/rishi-sangare/sleuth/internal/files"
 	"github.com/rishi-sangare/sleuth/internal/llm"
 	"github.com/rishi-sangare/sleuth/internal/nav"
+	"github.com/rishi-sangare/sleuth/internal/retrieve"
 	"github.com/rishi-sangare/sleuth/internal/zoekt"
 )
 
@@ -53,6 +54,9 @@ type Deps struct {
 	Zoekt *zoekt.Client
 	Nav   *nav.Nav
 	Files *files.Store
+	// Retriever enables nls_search (hybrid keyword + embedding search).
+	// Optional: without it the agent gets the other five tools.
+	Retriever *retrieve.Retriever
 }
 
 // MaxOutputChars caps any single tool result sent to the model.
@@ -60,9 +64,11 @@ const MaxOutputChars = 12_000
 
 // All returns the tool set.
 func All(d Deps) []Tool {
-	return []Tool{
-		keywordSearch(d), goToDefinition(d), findReferences(d), readFile(d), listFiles(d),
+	ts := []Tool{keywordSearch(d), goToDefinition(d), findReferences(d), readFile(d), listFiles(d)}
+	if d.Retriever != nil {
+		ts = append([]Tool{nlsSearch(d)}, ts...)
 	}
+	return ts
 }
 
 func schema(props map[string]any, required ...string) map[string]any {
@@ -382,4 +388,52 @@ func firstLines(s string, n int) string {
 		lines = append(lines[:n], "…")
 	}
 	return strings.Join(lines, "\n")
+}
+
+func nlsSearch(d Deps) Tool {
+	return Tool{
+		Timeout: 25 * time.Second,
+		Def: llm.Tool{
+			Name: "nls_search",
+			Description: `Natural-language code search: describe what the code does ("where pod eviction thresholds are checked", "retry with backoff on stream reset") and get the most relevant files with the functions that matched.
+Combines BM25 keyword search with embedding similarity over every function and type body (reciprocal rank fusion). Use it first when you don't know the identifiers yet; use keyword_search when you do.
+Shows file and function locations only, not code: read the functions you need.`,
+			Schema: schema(map[string]any{
+				"query": str("what you are looking for, in plain words"),
+				"repo":  str("restrict to one repo (recommended when the question is about one repo)"),
+				"limit": num("files to return, default 8, max 20"),
+			}, "query"),
+		},
+		Run: func(ctx context.Context, raw json.RawMessage) (Result, error) {
+			var in struct {
+				Query, Repo string
+				Limit       int
+			}
+			if err := decode(raw, &in); err != nil {
+				return Result{}, err
+			}
+			if strings.TrimSpace(in.Query) == "" {
+				return Result{}, fmt.Errorf("%w: empty query", ErrBadInput)
+			}
+			hits, err := d.Retriever.Hybrid(ctx, in.Query, retrieve.Keywords(in.Query, 10),
+				retrieve.Options{Repo: in.Repo, Limit: clamp(in.Limit, 8, 1, 20)})
+			if err != nil && len(hits) == 0 {
+				return Result{}, err
+			}
+			var b strings.Builder
+			if err != nil {
+				fmt.Fprintf(&b, "note: %v\n", err) // degraded: one side of the search failed
+			}
+			if len(hits) == 0 {
+				b.WriteString("No results. Try different words or drop the repo filter.\n")
+			}
+			for i, h := range hits {
+				fmt.Fprintf(&b, "%d. %s/%s\n", i+1, h.Repo, h.Path)
+				for _, c := range h.Chunks {
+					fmt.Fprintf(&b, "     %s %s  lines %d-%d  (similarity %.2f)\n", strings.ToLower(c.Kind), c.Name, c.Start, c.End, c.Similarity)
+				}
+			}
+			return Result{Text: Cap(b.String())}, nil
+		},
+	}
 }

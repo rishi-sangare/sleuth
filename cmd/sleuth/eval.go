@@ -21,7 +21,7 @@ import (
 	"github.com/rishi-sangare/sleuth/internal/evalset"
 	"github.com/rishi-sangare/sleuth/internal/files"
 	"github.com/rishi-sangare/sleuth/internal/llm"
-	"github.com/rishi-sangare/sleuth/internal/nav"
+	"github.com/rishi-sangare/sleuth/internal/retrieve"
 	"github.com/rishi-sangare/sleuth/internal/runlog"
 	"github.com/rishi-sangare/sleuth/internal/tools"
 	"github.com/rishi-sangare/sleuth/internal/zoekt"
@@ -29,7 +29,7 @@ import (
 
 const evalUsage = `usage:
   sleuth eval mine   [-since 2025-07-01] [-per-repo 30] [-max-prs 200] [REPO ...]
-  sleuth eval run    -system bm25|agent|memorize [-label NAME] [-n N] [-parallel 4] [-max-total-cost USD]
+  sleuth eval run    -system bm25|dense|hybrid|agent|memorize [-label NAME] [-n N] [-parallel 4] [-max-total-cost USD]
   sleuth eval report [LABEL ...]          (default: every results file)
 `
 
@@ -132,7 +132,7 @@ func cmdEvalMine(ctx context.Context, args []string) error {
 
 func cmdEvalRun(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("eval run", flag.ExitOnError)
-	system := fs.String("system", "bm25", "bm25 | agent | memorize")
+	system := fs.String("system", "bm25", "bm25 | dense | hybrid | agent | memorize")
 	label := fs.String("label", "", "results name (default: the system)")
 	set := fs.String("set", "eval/localization.jsonl", "eval set")
 	n := fs.Int("n", 0, "only the first N items (0 = all)")
@@ -140,6 +140,7 @@ func cmdEvalRun(ctx context.Context, args []string) error {
 	maxTotal := fs.Float64("max-total-cost", 5, "stop starting new items after this many USD")
 	model := fs.String("model", "claude-opus-5-5", "Claude model (agent, memorize)")
 	effort := fs.String("effort", "medium", "effort (agent, memorize)")
+	nls := fs.Bool("nls", true, "agent: include nls_search")
 	maxCost := fs.Float64("max-cost", agent.DefaultBudget.MaxCostUSD, "per-item USD budget (agent)")
 	fs.Parse(reorder(args))
 	if *label == "" {
@@ -166,13 +167,25 @@ func cmdEvalRun(ctx context.Context, args []string) error {
 
 	var sys eval.System
 	zc := &zoekt.Client{BaseURL: "http://localhost:6070"}
-	needsKey := *system != "bm25"
+	needsKey := *system == "agent" || *system == "memorize"
 	if needsKey && os.Getenv("ANTHROPIC_API_KEY") == "" && os.Getenv("ANTHROPIC_AUTH_TOKEN") == "" {
 		return fmt.Errorf("system %s calls Claude: export ANTHROPIC_API_KEY first", *system)
 	}
 	switch *system {
 	case "bm25":
 		sys = eval.BM25{Zoekt: zc}
+	case "dense", "hybrid":
+		db, err := openDB(ctx)
+		if err != nil {
+			return err
+		}
+		defer db.Close()
+		r := &retrieve.Retriever{Zoekt: zc, DB: db, Embedder: &retrieve.Embedder{URL: "http://localhost:6071"}}
+		if *system == "dense" {
+			sys = eval.Dense{R: r}
+		} else {
+			sys = eval.Hybrid{R: r}
+		}
 	case "memorize":
 		sys = eval.Memorize{Provider: llm.NewAnthropic(*model, *effort)}
 	case "agent":
@@ -187,7 +200,7 @@ func cmdEvalRun(ctx context.Context, args []string) error {
 		}
 		fstore := &files.Store{Root: "data/repos"}
 		provider := llm.NewAnthropic(*model, *effort)
-		toolset := tools.All(tools.Deps{Zoekt: zc, Nav: &nav.Nav{DB: db}, Files: fstore})
+		toolset := tools.All(deps(db, "http://localhost:6070", fstore, *nls))
 		sys = eval.AgentSystem{
 			Label: *label,
 			New: func() *agent.Agent {
