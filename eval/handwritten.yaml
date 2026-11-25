@@ -1,0 +1,35 @@
+# Hand-written research questions (target: 60). These are yours to write.
+#
+# The mined set tests "find the files for this bug". These test what Deep
+# Search is for: where / how / why / cross-repo questions a developer asks
+# while reading code. Write them while exploring the repos, and only add a
+# question once you have checked the answer yourself in the code.
+#
+# Fields:
+#   id:        short unique name
+#   kind:      where | how | why | cross-repo | history
+#   repos:     repos the answer touches
+#   question:  as you'd type it
+#   answer:    your reference answer, 1-3 sentences
+#   cite:      the lines that prove it (repo/path:start-end); these are the gold
+#   must_say:  facts a correct answer has to contain (checked by a judge later)
+#
+# One worked example, checked by hand on 26 Nov 2026 (cobra v1.10.2, caddy v2.11.9):
+
+- id: caddy-cobra-entry
+  kind: cross-repo
+  repos: [caddy, cobra]
+  question: Where does caddy hand control to cobra, and what does Execute do with os.Args?
+  answer: >
+    caddy's Main builds its root command with defaultFactory.Build() and calls
+    Execute() on it in cmd/main.go. cobra's Execute just calls ExecuteC, which
+    reads the arguments (os.Args[1:] unless SetArgs was used) and finds the
+    matching subcommand.
+  cite:
+    - caddy/cmd/main.go:72
+    - cobra/command.go:1070-1073
+    - cobra/command.go:1105-1106
+  must_say:
+    - Execute is called on the root command built by defaultFactory.Build()
+    - Execute delegates to ExecuteC
+    - arguments default to os.Args[1:]
