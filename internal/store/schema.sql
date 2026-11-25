@@ -64,3 +64,42 @@ CREATE TABLE IF NOT EXISTS occurrences (
 CREATE INDEX IF NOT EXISTS occurrences_symbol_idx ON occurrences (symbol_id, is_definition);
 -- "what symbol is at line L, column C of this file?"
 CREATE INDEX IF NOT EXISTS occurrences_position_idx ON occurrences (document_id, start_line);
+
+-- Week 3: every agent run and every step in it, so a bad answer can be
+-- replayed and debugged later, and so the eval (week 4) can compare runs.
+CREATE TABLE IF NOT EXISTS runs (
+    id            bigserial PRIMARY KEY,
+    question      text        NOT NULL,
+    provider      text        NOT NULL,
+    outcome       text        NOT NULL,
+    answer        text        NOT NULL DEFAULT '',
+    citations     jsonb       NOT NULL DEFAULT '[]',
+    steps         int         NOT NULL,
+    tool_calls    int         NOT NULL,
+    input_tokens  bigint      NOT NULL,
+    output_tokens bigint      NOT NULL,
+    cache_read_tokens  bigint NOT NULL,
+    cache_write_tokens bigint NOT NULL,
+    cost_usd      numeric(10,4) NOT NULL,
+    duration_ms   int         NOT NULL,
+    repaired      boolean     NOT NULL,
+    files_seen    int         NOT NULL,
+    error         text        NOT NULL DEFAULT '',
+    created_at    timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS run_steps (
+    run_id      bigint  NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+    seq         int     NOT NULL,           -- order within the run
+    step        int     NOT NULL,           -- model step this belongs to
+    kind        text    NOT NULL,           -- model | tool
+    tool        text    NOT NULL DEFAULT '',
+    input       jsonb,
+    output      text    NOT NULL DEFAULT '',
+    is_error    boolean NOT NULL DEFAULT false,
+    duration_ms int     NOT NULL,
+    model       text    NOT NULL DEFAULT '',
+    input_tokens  bigint NOT NULL DEFAULT 0,
+    output_tokens bigint NOT NULL DEFAULT 0,
+    PRIMARY KEY (run_id, seq)
+);
