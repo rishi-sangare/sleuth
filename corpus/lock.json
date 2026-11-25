@@ -1,0 +1,86 @@
+[
+  {
+    "name": "kubernetes",
+    "url": "https://github.com/kubernetes/kubernetes",
+    "tag": "v1.37.3",
+    "commit": "f81a9c5f95912fd97b7c8aa4966301aeae84a253",
+    "synced_at": "2026-11-25T19:59:44.600203Z"
+  },
+  {
+    "name": "prometheus",
+    "url": "https://github.com/prometheus/prometheus",
+    "tag": "v3.16.0",
+    "commit": "e2e28adeee2c5883d000fc82aca6008cfbf7e96d",
+    "synced_at": "2026-11-25T19:59:46.692232Z"
+  },
+  {
+    "name": "etcd",
+    "url": "https://github.com/etcd-io/etcd",
+    "tag": "v3.7.4",
+    "commit": "2e8a5c99e4982c8d4c521be15364ea4c5c68a489",
+    "synced_at": "2026-11-25T19:59:48.905553Z"
+  },
+  {
+    "name": "containerd",
+    "url": "https://github.com/containerd/containerd",
+    "tag": "v2.4.2",
+    "commit": "b7a25261e029d68978bbf290df0a62fc819b3c51",
+    "synced_at": "2026-11-25T19:59:57.004856Z"
+  },
+  {
+    "name": "grpc-go",
+    "url": "https://github.com/grpc/grpc-go",
+    "tag": "v1.85.0",
+    "commit": "c9ab42cdb0a2b3e7b9d5510ebbc999638ee41eb7",
+    "synced_at": "2026-11-25T19:59:59.557567Z"
+  },
+  {
+    "name": "caddy",
+    "url": "https://github.com/caddyserver/caddy",
+    "tag": "v2.11.9",
+    "commit": "0d98caea58f794f88e709b1bef2880996a471bca",
+    "synced_at": "2026-11-25T20:00:02.950022Z"
+  },
+  {
+    "name": "hugo",
+    "url": "https://github.com/gohugoio/hugo",
+    "tag": "v0.170.1",
+    "commit": "c8b03de9564cf846a3986e879727d638bb96ab33",
+    "synced_at": "2026-11-25T20:00:09.17672Z"
+  },
+  {
+    "name": "cli",
+    "url": "https://github.com/cli/cli",
+    "tag": "v2.105.0",
+    "commit": "e1219499a578b69e3437adaa31cd60614e23c802",
+    "synced_at": "2026-11-25T20:00:13.141481Z"
+  },
+  {
+    "name": "cobra",
+    "url": "https://github.com/spf13/cobra",
+    "tag": "v1.10.2",
+    "commit": "88b30ab89da2d0d0abb153818746c5a2d30eccec",
+    "synced_at": "2026-11-25T20:00:14.391788Z"
+  },
+  {
+    "name": "gin",
+    "url": "https://github.com/gin-gonic/gin",
+    "tag": "v1.12.0",
+    "commit": "73726dc606796a025971fe451f0aa6f1b9b847f6",
+    "synced_at": "2026-11-25T20:00:15.69657Z"
+  },
+  {
+    "name": "hono",
+    "url": "https://github.com/honojs/hono",
+    "tag": "v4.13.22",
+    "commit": "9c2f2948498434506f9ebc77a213bf67a2da5603",
+    "synced_at": "2026-11-25T20:00:17.664891Z"
+  },
+  {
+    "name": "vitest",
+    "url": "https://github.com/vitest-dev/vitest",
+    "tag": "v5.1.2",
+    "commit": "a718e12109d7b98bac10c9f376dfeb6fe1ec309f",
+    "synced_at": "2026-11-25T20:00:21.424354Z"
+  }
+]
