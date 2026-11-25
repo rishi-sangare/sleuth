@@ -33,6 +33,7 @@ usage:
   sleuth ls   REPO [DIR] [-glob '*.go'] [-vendor]
   sleuth ask  [-model M] [-effort E] [-max-steps N] [-max-cost USD] "QUESTION"
               (needs ANTHROPIC_API_KEY; every run is saved to Postgres)
+  sleuth eval mine | run | report   (run "sleuth eval" for options)
 
 Postgres: $SLEUTH_DB, default postgres://sleuth:sleuth@localhost:5433/sleuth
 
@@ -76,6 +77,8 @@ func main() {
 		err = cmdDef(ctx, os.Args[2:])
 	case "refs":
 		err = cmdRefs(ctx, os.Args[2:])
+	case "eval":
+		err = cmdEval(ctx, os.Args[2:])
 	case "ask":
 		err = cmdAsk(ctx, os.Args[2:])
 	case "read":

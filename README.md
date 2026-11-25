@@ -14,8 +14,8 @@ Architecture and the 8-week plan: https://claude.ai/artifact/HW7mensiC3Xb38B1WN1
 | 1 | Corpus pinned, Zoekt index, `sleuth search` | done |
 | 2 | SCIP code navigation in Postgres, read/list tools | done |
 | 3 | Agent loop, budgets, citation check, run log | done (first real runs pending API key) |
-| 4 | Eval set + baselines | next |
-| 5 | Hybrid retrieval | |
+| 4 | Eval set (311 items), metrics, BM25 baseline | done (agent + memorize runs pending API key) |
+| 5 | Hybrid retrieval | next |
 | 6 | Query model (fine-tune) | |
 | 7 | Serving, rollout, observability | |
 | 8 | UI, MCP server, hardening, write-up | |
@@ -75,6 +75,9 @@ internal/llm/        Provider/Session interface + Claude (anthropic-sdk-go)
 internal/tools/      the 5 agent tools: keyword_search, go_to_definition, find_references, read_file, list_files
 internal/agent/      the loop: budgets, thrash guard, evidence ledger, citation check + repair
 internal/runlog/     saves every run and step to Postgres
+internal/evalset/    mines issue -> fixing PR -> changed files from GitHub, cleaning rules
+internal/eval/       metrics (Acc@k, Recall@k, MRR), repo-level bootstrap, bm25/agent/memorize systems
+eval/                localization.jsonl (311 items), handwritten.yaml, results/
 corpus/repos.yaml    the 12 repos and their tags
 corpus/lock.json     tag -> exact commit, written by `corpus sync`
 notes/               weekly notes: what was built, what was learned
