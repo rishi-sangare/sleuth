@@ -1,0 +1,75 @@
+# The corpus Sleuth answers questions about.
+# Each repo is pinned to a release tag. `sleuth corpus sync` clones it and
+# records the exact commit SHA in corpus/lock.json, so every eval question
+# can refer to code that never moves underneath it.
+#
+# Picked so the repos depend on each other (cross-repo questions) and so one
+# repo is very large (kubernetes) and the rest are small or medium.
+
+repos:
+  - name: kubernetes
+    url: https://github.com/kubernetes/kubernetes
+    tag: v1.37.3
+    lang: go
+    note: the giant one (over 2M lines); uses cobra, grpc-go, etcd client
+
+  - name: prometheus
+    url: https://github.com/prometheus/prometheus
+    tag: v3.16.0
+    lang: go
+
+  - name: etcd
+    url: https://github.com/etcd-io/etcd
+    tag: v3.7.4
+    lang: go
+    note: uses grpc-go and cobra
+
+  - name: containerd
+    url: https://github.com/containerd/containerd
+    tag: v2.4.2
+    lang: go
+    note: uses grpc-go
+
+  - name: grpc-go
+    url: https://github.com/grpc/grpc-go
+    tag: v1.85.0
+    lang: go
+
+  - name: caddy
+    url: https://github.com/caddyserver/caddy
+    tag: v2.11.9
+    lang: go
+    note: uses cobra
+
+  - name: hugo
+    url: https://github.com/gohugoio/hugo
+    tag: v0.170.1
+    lang: go
+    note: uses cobra
+
+  - name: cli
+    url: https://github.com/cli/cli
+    tag: v2.105.0
+    lang: go
+    note: GitHub CLI; uses cobra
+
+  - name: cobra
+    url: https://github.com/spf13/cobra
+    tag: v1.10.2
+    lang: go
+    note: small, used by five other repos here
+
+  - name: gin
+    url: https://github.com/gin-gonic/gin
+    tag: v1.12.0
+    lang: go
+
+  - name: hono
+    url: https://github.com/honojs/hono
+    tag: v4.13.22
+    lang: typescript
+
+  - name: vitest
+    url: https://github.com/vitest-dev/vitest
+    tag: v5.1.2
+    lang: typescript
