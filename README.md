@@ -15,8 +15,8 @@ Architecture and the 8-week plan: https://claude.ai/artifact/HW7mensiC3Xb38B1WN1
 | 2 | SCIP code navigation in Postgres, read/list tools | done |
 | 3 | Agent loop, budgets, citation check, run log | done (first real runs pending API key) |
 | 4 | Eval set (311 items), metrics, BM25 baseline | done (agent + memorize runs pending API key) |
-| 5 | Hybrid retrieval | next |
-| 6 | Query model (fine-tune) | |
+| 5 | Embeddings (101k chunks), dense + hybrid search, nls_search | done: dense Acc@5 0.56 vs BM25 0.39 |
+| 6 | Query model (fine-tune) | next |
 | 7 | Serving, rollout, observability | |
 | 8 | UI, MCP server, hardening, write-up | |
 
@@ -57,6 +57,16 @@ npm install -g @sourcegraph/scip-typescript
 ./sleuth ls etcd server/lease -glob '*.go'
 ```
 
+Embeddings (week 5) need Python 3.12 and uv:
+
+```bash
+cd embed && uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python torch sentence-transformers "psycopg[binary]" pgvector numpy && cd ..
+./sleuth chunks                               # 101k function bodies -> data/chunks.jsonl
+embed/.venv/bin/python embed/embed.py          # ~35 min on an M5 Pro
+embed/.venv/bin/python embed/server.py &       # query embeddings on :6071
+./sleuth eval run -system dense && ./sleuth eval report
+```
+
 Run the tests with `go test ./...`. They use a fake Zoekt server, tiny local
 git repos and a hand-built SCIP index loaded into a throwaway Postgres schema.
 Tests that need Postgres skip themselves if the container isn't running.
@@ -76,6 +86,9 @@ internal/tools/      the 5 agent tools: keyword_search, go_to_definition, find_r
 internal/agent/      the loop: budgets, thrash guard, evidence ledger, citation check + repair
 internal/runlog/     saves every run and step to Postgres
 internal/evalset/    mines issue -> fixing PR -> changed files from GitHub, cleaning rules
+internal/chunks/     function-level chunks from SCIP definitions
+internal/retrieve/   keyword (BM25), dense (pgvector), hybrid (RRF) file ranking
+embed/               embed.py (Qwen3-Embedding -> pgvector), server.py (query embeddings on :6071)
 internal/eval/       metrics (Acc@k, Recall@k, MRR), repo-level bootstrap, bm25/agent/memorize systems
 eval/                localization.jsonl (311 items), handwritten.yaml, results/
 corpus/repos.yaml    the 12 repos and their tags

@@ -5,15 +5,18 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"net/http"
 	"os"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/rishi-sangare/sleuth/internal/agent"
 	"github.com/rishi-sangare/sleuth/internal/corpus"
 	"github.com/rishi-sangare/sleuth/internal/files"
 	"github.com/rishi-sangare/sleuth/internal/llm"
 	"github.com/rishi-sangare/sleuth/internal/nav"
+	"github.com/rishi-sangare/sleuth/internal/retrieve"
 	"github.com/rishi-sangare/sleuth/internal/runlog"
 	"github.com/rishi-sangare/sleuth/internal/tools"
 	"github.com/rishi-sangare/sleuth/internal/zoekt"
@@ -29,6 +32,7 @@ func cmdAsk(ctx context.Context, args []string) error {
 	maxWall := fs.Duration("max-time", agent.DefaultBudget.MaxWall, "max wall-clock time")
 	addr := fs.String("zoekt", "http://localhost:6070", "zoekt-webserver address")
 	jsonOut := fs.Bool("json", false, "print the full result as JSON")
+	nls := fs.Bool("nls", true, "give the agent nls_search (needs embed/server.py on :6071)")
 	fs.Parse(reorder(args))
 	q := strings.TrimSpace(strings.Join(fs.Args(), " "))
 	if q == "" {
@@ -51,7 +55,7 @@ func cmdAsk(ctx context.Context, args []string) error {
 	provider := llm.NewAnthropic(*model, *effort)
 	a := &agent.Agent{
 		Provider: provider,
-		Tools:    tools.All(tools.Deps{Zoekt: &zoekt.Client{BaseURL: *addr}, Nav: &nav.Nav{DB: db}, Files: fstore}),
+		Tools:    tools.All(deps(db, *addr, fstore, *nls)),
 		Files:    fstore,
 		Repos:    repos,
 		Budget:   agent.Budget{MaxSteps: *maxSteps, MaxCostUSD: *maxCost, MaxWall: *maxWall},
@@ -131,4 +135,21 @@ func repoInfo() ([]agent.RepoInfo, error) {
 		out = append(out, agent.RepoInfo{Name: r.Name, Tag: r.Tag, Note: r.Note})
 	}
 	return out, nil
+}
+
+// deps builds the tool backends. nls_search is included only when asked for
+// and the embedding server answers, so the agent never gets a tool that
+// can only fail.
+func deps(db *pgxpool.Pool, zoektAddr string, fstore *files.Store, nls bool) tools.Deps {
+	zc := &zoekt.Client{BaseURL: zoektAddr}
+	d := tools.Deps{Zoekt: zc, Nav: &nav.Nav{DB: db}, Files: fstore}
+	if nls {
+		if resp, err := http.Get("http://localhost:6071/"); err == nil {
+			resp.Body.Close()
+			d.Retriever = &retrieve.Retriever{Zoekt: zc, DB: db, Embedder: &retrieve.Embedder{URL: "http://localhost:6071"}}
+		} else {
+			fmt.Fprintln(os.Stderr, "note: embedding server not running; nls_search disabled for this run")
+		}
+	}
+	return d
 }

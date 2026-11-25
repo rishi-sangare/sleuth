@@ -77,6 +77,8 @@ func main() {
 		err = cmdDef(ctx, os.Args[2:])
 	case "refs":
 		err = cmdRefs(ctx, os.Args[2:])
+	case "chunks":
+		err = cmdChunks(ctx, os.Args[2:])
 	case "eval":
 		err = cmdEval(ctx, os.Args[2:])
 	case "ask":

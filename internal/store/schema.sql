@@ -103,3 +103,19 @@ CREATE TABLE IF NOT EXISTS run_steps (
     output_tokens bigint NOT NULL DEFAULT 0,
     PRIMARY KEY (run_id, seq)
 );
+
+-- Week 5: one row per function, method or type body, with its embedding.
+-- halfvec (16-bit floats) halves storage with no measurable retrieval loss
+-- for cosine search; 1024 dims = Qwen3-Embedding-0.6B.
+CREATE EXTENSION IF NOT EXISTS vector;
+CREATE TABLE IF NOT EXISTS chunks (
+    id          bigint PRIMARY KEY,          -- line number in data/chunks.jsonl
+    repo        text   NOT NULL,
+    path        text   NOT NULL,
+    start_line  int    NOT NULL,             -- 1-based, inclusive
+    end_line    int    NOT NULL,
+    name        text   NOT NULL,
+    kind        text   NOT NULL,
+    embedding   halfvec(1024)
+);
+CREATE INDEX IF NOT EXISTS chunks_repo_idx ON chunks (repo);
