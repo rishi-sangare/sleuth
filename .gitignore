@@ -4,3 +4,5 @@ embed/.venv/
 train/.venv/
 train/adapters/
 train/models/
+train/llama.cpp-src/
+train/.venv-gguf/

@@ -1,6 +1,10 @@
 package main
 
 import (
+	"github.com/rishi-sangare/sleuth/internal/telemetry"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
+
 	"context"
 	"encoding/json"
 	"flag"
@@ -54,7 +58,7 @@ func cmdAsk(ctx context.Context, args []string) error {
 	fstore := &files.Store{Root: "data/repos"}
 	provider := llm.NewAnthropic(*model, *effort)
 	a := &agent.Agent{
-		Provider: provider,
+		Provider: telemetry.WrapProvider(provider),
 		Tools:    tools.All(deps(db, *addr, fstore, *nls)),
 		Files:    fstore,
 		Repos:    repos,
@@ -65,7 +69,15 @@ func cmdAsk(ctx context.Context, args []string) error {
 		fmt.Printf("Q: %s\n   %s, effort %s, budget %d steps / $%.2f / %s\n\n", q, *model, *effort, *maxSteps, *maxCost, *maxWall)
 	}
 
+	ctx, span := telemetry.Tracer().Start(ctx, "invoke_agent sleuth", trace.WithAttributes(
+		attribute.String("gen_ai.operation.name", "invoke_agent"),
+		attribute.String("gen_ai.agent.name", "sleuth"),
+		attribute.String("gen_ai.request.model", *model)))
 	res := a.Run(ctx, q)
+	span.SetAttributes(attribute.String("sleuth.outcome", string(res.Outcome)),
+		attribute.Int("sleuth.steps", res.Steps), attribute.Int("sleuth.tool_calls", res.ToolCalls),
+		attribute.Float64("sleuth.cost_usd", res.CostUSD))
+	span.End()
 	id, saveErr := runlog.SaveRun(ctx, db, provider.Name()+"/"+*effort, res)
 
 	if *jsonOut {
