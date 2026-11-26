@@ -17,7 +17,7 @@ Architecture and the 8-week plan: https://claude.ai/artifact/HW7mensiC3Xb38B1WN1
 | 4 | Eval set (311 items), metrics, BM25 baseline | done (agent + memorize runs pending API key) |
 | 5 | Embeddings (101k chunks), dense + hybrid search, nls_search | done: dense Acc@5 0.56 vs BM25 0.39 |
 | 6 | Query model: 3k generated queries, LoRA 1.5B on MLX | done: same-results 0.40 vs 0.17 (8-shot); 0.87-0.90 on seen shapes, 0.12 on held-out or-shape |
-| 7 | Serving, rollout, observability | next |
+| 7 | Serving (llama.cpp + grammar), cascade, shadow/canary rollout, OTel + Grafana | done: Q8 = bf16 accuracy at half the size; cascade 0.94 on valid; rollout promotes a better model, holds a bad one |
 | 8 | UI, MCP server, hardening, write-up | |
 
 ## Run it
@@ -67,6 +67,19 @@ embed/.venv/bin/python embed/server.py &       # query embeddings on :6071
 ./sleuth eval run -system dense && ./sleuth eval report
 ```
 
+Serving the query model (week 7) needs llama.cpp (`brew install llama.cpp`),
+the GGUF files (conversion steps in notes/week-07.md) and Docker for the
+observability stack:
+
+```bash
+scripts/serve-qmodel.sh Q8_0 6073 &            # fine-tuned 1.5B, grammar-constrained per request
+train/.venv/bin/python -m mlx_lm server --model mlx-community/Qwen2.5-7B-Instruct-4bit --port 6076 &
+scripts/observability.sh                       # Grafana on http://localhost:3000
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+./sleuth qassist "where is ServeHTTP on the Handler type in caddy"
+./sleuth rollout -traffic healthy              # shadow -> 5% -> 25% -> 100%, with rollback checks
+```
+
 Run the tests with `go test ./...`. They use a fake Zoekt server, tiny local
 git repos and a hand-built SCIP index loaded into a throwaway Postgres schema.
 Tests that need Postgres skip themselves if the container isn't running.
@@ -74,7 +87,7 @@ Tests that need Postgres skip themselves if the container isn't running.
 ## Layout
 
 ```
-cmd/sleuth/          CLI: corpus sync, index, search, scip load, def, refs, read, ls
+cmd/sleuth/          CLI: search, nav, ask, eval, qgen/qeval, qpredict/qcascade/qassist/rollout
 internal/corpus/     repos.yaml loading, cloning at pinned tags, lock file
 internal/zoekt/      client for the zoekt-webserver JSON API
 internal/store/      Postgres connection + schema.sql
@@ -90,6 +103,11 @@ internal/chunks/     function-level chunks from SCIP definitions
 internal/retrieve/   keyword (BM25), dense (pgvector), hybrid (RRF) file ranking
 internal/qlang/      query language: Zoekt-parser validation, normaliser, mistake classifier, grammar.gbnf
 internal/qgen/       builds validated training queries from the corpus (10 shapes, 3 tiers)
+internal/qassist/    served query model: OpenAI-compatible client (grammar, logprobs), Claude, cascade
+internal/rollout/    shadow -> canary -> full controller with judged-disagreement rollback
+internal/telemetry/  OpenTelemetry traces + metrics (GenAI conventions), provider wrapper for the agent
+observability/       Grafana dashboard provisioning
+scripts/             serve.sh (Zoekt), serve-qmodel.sh (llama-server), observability.sh, scip-index.sh
 train/               describe.py (local LLM writes requests), prep.py (split), lora.yaml, predict.py
 embed/               embed.py (Qwen3-Embedding -> pgvector), server.py (query embeddings on :6071)
 internal/eval/       metrics (Acc@k, Recall@k, MRR), repo-level bootstrap, bm25/agent/memorize systems

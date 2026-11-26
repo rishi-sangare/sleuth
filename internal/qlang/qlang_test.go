@@ -1,6 +1,9 @@
 package qlang
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestValid(t *testing.T) {
 	ok := []string{
@@ -57,5 +60,15 @@ func TestMistake(t *testing.T) {
 		if got := Mistake(c.pred, c.gold, repos); got != c.want {
 			t.Errorf("Mistake(%q, %q) = %q, want %q", c.pred, c.gold, got, c.want)
 		}
+	}
+}
+
+func TestGrammarRepoList(t *testing.T) {
+	g := Grammar([]string{"cobra", "etcd"})
+	if !strings.Contains(g, `reponame ::= "cobra" | "etcd"`) {
+		t.Errorf("repo rule not replaced:\n%s", g)
+	}
+	if Grammar(nil) != baseGrammar {
+		t.Error("no repos should keep the open rule")
 	}
 }

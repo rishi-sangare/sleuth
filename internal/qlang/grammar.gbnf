@@ -1,24 +1,47 @@
 # Sleuth's search query language as a GBNF grammar (llama.cpp format).
-# llama-server uses it to constrain decoding in week 7, so the query model
+# The client sends it with every request to llama-server, so the query model
 # can only produce strings of this shape. It is a subset of what Zoekt
 # accepts; qlang.Valid (Zoekt's own parser) remains the final check.
 #
-#   expr     terms ANDed by spaces, groups ORed by " or "
+#   expr     terms ANDed by spaces; " or " only inside ( ... )
 #   unit     optional "-" (negation), then a filter, a term or a group
 #   filters  repo: file: sym: content: lang: case: type:
 #   terms    bare words, or "quoted regexes" (backslashes doubled inside quotes)
+#
+# llama.cpp ends a rule at a newline unless it is inside parentheses, so
+# multi-line alternatives are wrapped in ( ... ). Week 6's version broke
+# this and failed to load; it was only caught once the model was served.
+#
+# reponame is a placeholder: qlang.Grammar replaces it with the corpus's
+# repo names, so the model cannot invent a repo.
 
-root     ::= expr
+# "or" only inside parentheses. Zoekt's "or" binds looser than the implicit
+# AND, so "a or b repo:^x$" means "a, or (b in x)" and searches every repo
+# for a. The 1.5B model wrote exactly that; "(a or b) repo:^x$" is meant.
+root     ::= andexpr
 expr     ::= andexpr (" or " andexpr)*
 andexpr  ::= unit (" " unit)*
 unit     ::= "-"? (filter | term | "(" expr ")")
-filter   ::= ("repo:" | "file:" | "sym:" | "content:") value
-           | "lang:" lang
-           | "case:" ("yes" | "no")
-           | "type:" ("file" | "repo")
+filter   ::= (
+               "repo:" repo
+             | ("file:" | "sym:" | "content:") value
+             | "lang:" lang
+             | "case:" ("yes" | "no")
+             | "type:" ("file" | "repo")
+           )
+repo     ::= "^" reponame "$"
+reponame ::= [A-Za-z0-9_.-]+
 value    ::= bare | quoted
 term     ::= bare | quoted
-bare     ::= [^ \t\n"()\-] [^ \t\n"()]*
+# No ":" in bare words: otherwise "repo:^etcdserver/" slips past the repo
+# rule as a plain word, and Zoekt still reads it as a repo filter (the 1.5B
+# model did exactly this). A term with a colon has to be quoted.
+# And no bare word "or": otherwise the model gets a top-level or back by
+# writing it as a plain word. GBNF has no "any word except", so it is
+# spelled out: anything not starting with "o", "o" alone, "o" + not "r",
+# or "or" followed by more characters ("order", "origin").
+bare     ::= [^ \t\n"():\-o] bchar* | "o" | "o" [^ \t\n"():r] bchar* | "or" bchar+
+bchar    ::= [^ \t\n"():]
 quoted   ::= "\"" qchar+ "\""
 qchar    ::= [^"\\\n] | "\\" [^\n]
 lang     ::= "go" | "typescript" | "javascript" | "tsx"

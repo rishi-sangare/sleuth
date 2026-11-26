@@ -16,10 +16,11 @@ import (
 	"time"
 
 	"github.com/rishi-sangare/sleuth/internal/corpus"
+	"github.com/rishi-sangare/sleuth/internal/telemetry"
 	"github.com/rishi-sangare/sleuth/internal/zoekt"
 )
 
-const usage = `sleuth: a code research agent (week 3: agent loop)
+const usage = `sleuth: a code research agent
 
 usage:
   sleuth corpus sync   [-config corpus/repos.yaml] [-dir data/repos]
@@ -34,6 +35,13 @@ usage:
   sleuth ask  [-model M] [-effort E] [-max-steps N] [-max-cost USD] "QUESTION"
               (needs ANTHROPIC_API_KEY; every run is saved to Postgres)
   sleuth eval mine | run | report   (run "sleuth eval" for options)
+
+query model (weeks 6-7; servers: scripts/serve-qmodel.sh, see notes/week-07.md):
+  sleuth qassist "REQUEST"              plain English -> query, via the cascade
+  sleuth qpredict -url URL -name NAME   predictions for a split, for qeval
+  sleuth qeval [NAME ...]               score predictions (valid, exact, same files)
+  sleuth qcascade -small A -big B       replay the cascade policy over saved predictions
+  sleuth rollout -traffic healthy|shift replay traffic through shadow -> canary -> full
 
 Postgres: $SLEUTH_DB, default postgres://sleuth:sleuth@localhost:5433/sleuth
 
@@ -55,7 +63,13 @@ func main() {
 		os.Exit(2)
 	}
 	ctx := context.Background()
-	var err error
+	// Traces and metrics go out only when OTEL_EXPORTER_OTLP_ENDPOINT is set.
+	shutdown, err := telemetry.Setup(ctx, "sleuth")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "telemetry:", err)
+		shutdown = func(context.Context) error { return nil }
+	}
+	defer shutdown(context.Background())
 	switch os.Args[1] {
 	case "corpus":
 		if len(os.Args) < 3 || os.Args[2] != "sync" {
@@ -81,6 +95,14 @@ func main() {
 		err = cmdQeval(ctx, os.Args[2:])
 	case "qgen":
 		err = cmdQgen(ctx, os.Args[2:])
+	case "qpredict":
+		err = cmdQpredict(ctx, os.Args[2:])
+	case "qassist":
+		err = cmdQassist(ctx, os.Args[2:])
+	case "rollout":
+		err = cmdRollout(ctx, os.Args[2:])
+	case "qcascade":
+		err = cmdQcascade(ctx, os.Args[2:])
 	case "chunks":
 		err = cmdChunks(ctx, os.Args[2:])
 	case "eval":
@@ -98,6 +120,7 @@ func main() {
 		err = fmt.Errorf("unknown command %q\n\n%s", os.Args[1], usage)
 	}
 	if err != nil {
+		shutdown(context.Background())
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
 	}

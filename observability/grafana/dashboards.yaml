@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: sleuth
+    type: file
+    options:
+      path: /var/lib/sleuth-dashboards
