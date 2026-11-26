@@ -1,0 +1,24 @@
+# Sleuth's search query language as a GBNF grammar (llama.cpp format).
+# llama-server uses it to constrain decoding in week 7, so the query model
+# can only produce strings of this shape. It is a subset of what Zoekt
+# accepts; qlang.Valid (Zoekt's own parser) remains the final check.
+#
+#   expr     terms ANDed by spaces, groups ORed by " or "
+#   unit     optional "-" (negation), then a filter, a term or a group
+#   filters  repo: file: sym: content: lang: case: type:
+#   terms    bare words, or "quoted regexes" (backslashes doubled inside quotes)
+
+root     ::= expr
+expr     ::= andexpr (" or " andexpr)*
+andexpr  ::= unit (" " unit)*
+unit     ::= "-"? (filter | term | "(" expr ")")
+filter   ::= ("repo:" | "file:" | "sym:" | "content:") value
+           | "lang:" lang
+           | "case:" ("yes" | "no")
+           | "type:" ("file" | "repo")
+value    ::= bare | quoted
+term     ::= bare | quoted
+bare     ::= [^ \t\n"()\-] [^ \t\n"()]*
+quoted   ::= "\"" qchar+ "\""
+qchar    ::= [^"\\\n] | "\\" [^\n]
+lang     ::= "go" | "typescript" | "javascript" | "tsx"
