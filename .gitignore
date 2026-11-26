@@ -1,3 +1,6 @@
 data/
 /sleuth
 embed/.venv/
+train/.venv/
+train/adapters/
+train/models/

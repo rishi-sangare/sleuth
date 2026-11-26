@@ -16,8 +16,8 @@ Architecture and the 8-week plan: https://claude.ai/artifact/HW7mensiC3Xb38B1WN1
 | 3 | Agent loop, budgets, citation check, run log | done (first real runs pending API key) |
 | 4 | Eval set (311 items), metrics, BM25 baseline | done (agent + memorize runs pending API key) |
 | 5 | Embeddings (101k chunks), dense + hybrid search, nls_search | done: dense Acc@5 0.56 vs BM25 0.39 |
-| 6 | Query model (fine-tune) | next |
-| 7 | Serving, rollout, observability | |
+| 6 | Query model: 3k generated queries, LoRA 1.5B on MLX | done: same-results 0.40 vs 0.17 (8-shot); 0.87-0.90 on seen shapes, 0.12 on held-out or-shape |
+| 7 | Serving, rollout, observability | next |
 | 8 | UI, MCP server, hardening, write-up | |
 
 ## Run it
@@ -88,6 +88,9 @@ internal/runlog/     saves every run and step to Postgres
 internal/evalset/    mines issue -> fixing PR -> changed files from GitHub, cleaning rules
 internal/chunks/     function-level chunks from SCIP definitions
 internal/retrieve/   keyword (BM25), dense (pgvector), hybrid (RRF) file ranking
+internal/qlang/      query language: Zoekt-parser validation, normaliser, mistake classifier, grammar.gbnf
+internal/qgen/       builds validated training queries from the corpus (10 shapes, 3 tiers)
+train/               describe.py (local LLM writes requests), prep.py (split), lora.yaml, predict.py
 embed/               embed.py (Qwen3-Embedding -> pgvector), server.py (query embeddings on :6071)
 internal/eval/       metrics (Acc@k, Recall@k, MRR), repo-level bootstrap, bm25/agent/memorize systems
 eval/                localization.jsonl (311 items), handwritten.yaml, results/

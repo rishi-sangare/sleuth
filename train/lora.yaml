@@ -1,0 +1,33 @@
+# LoRA fine-tune of Qwen2.5-Coder-1.5B-Instruct for plain English -> Zoekt query.
+#   train/.venv/bin/python -m mlx_lm lora -c train/lora.yaml
+#
+# Choices (the "why" is in notes/week-06.md):
+#   - bf16 base, plain LoRA (not QLoRA): at 1.5B the full model fits easily in
+#     24 GB, and quantising the base only adds error.
+#   - mask_prompt: learn only the query, not to reproduce the request.
+#   - rank 16 on the top 16 of 28 layers: the task is narrow (a small, fixed
+#     output language), so a small adapter is enough; bigger mostly overfits.
+#   - ~2 epochs. Validation loss every 100 steps; the best checkpoint is
+#     picked by validation loss, never by test.
+model: mlx-community/Qwen2.5-Coder-1.5B-Instruct-bf16
+train: true
+data: train/data
+adapter_path: train/adapters/qwen1.5b
+fine_tune_type: lora
+mask_prompt: true
+num_layers: 16
+lora_parameters:
+  rank: 16
+  scale: 20.0
+  dropout: 0.05
+batch_size: 8
+iters: 1000
+learning_rate: 1.0e-4
+optimizer: adamw
+steps_per_report: 25
+steps_per_eval: 100
+val_batches: 25
+save_every: 100
+max_seq_length: 768
+grad_checkpoint: true
+seed: 6
